@@ -1,0 +1,79 @@
+# MCP Toolbox for Databases: the `warehouse` connector.
+# The security team approves THIS FILE: three reviewed, parameterised, read-only queries
+# against the `marts` schema, executed as the `copilot_readonly` role. No free-form SQL.
+#
+# Run:  npx @toolbox-sdk/server --config toolbox/tools.yaml          (HTTP on :5000, MCP at /mcp)
+#       npx @toolbox-sdk/server --config toolbox/tools.yaml --stdio  (Claude Code)
+kind: source
+name: atlas-dwh
+type: postgres
+host: ${WAREHOUSE_HOST}
+port: ${WAREHOUSE_PORT}
+database: ${WAREHOUSE_DB}
+user: ${WAREHOUSE_RO_USER}
+password: ${WAREHOUSE_RO_PASSWORD}
+---
+kind: tool
+name: get-claim-history
+type: postgres-sql
+source: atlas-dwh
+description: >
+  Claim history of a policy from the data warehouse: up to 20 claims, newest first,
+  with loss type, amounts and status. Use it to understand the policy's past claims.
+parameters:
+  - name: policy_id
+    type: string
+    description: Atlas policy number, e.g. POL-2024-000123
+statement: |
+  SELECT claim_id, loss_date, reported_date, loss_type, estimated_amount_eur,
+         paid_amount_eur, status
+  FROM marts.fct_claims
+  WHERE policy_id = $1
+  ORDER BY loss_date DESC
+  LIMIT 20;
+---
+kind: tool
+name: get-fraud-signals
+type: postgres-sql
+source: atlas-dwh
+description: >
+  Fraud signals and fraud_score (0-100) for one claim, exactly as shown in Atlas's BI
+  dashboard. Procedure PRO-SIN-AUTO-004: a score of 50 or more goes to the anti-fraud
+  unit before any other action.
+parameters:
+  - name: claim_id
+    type: string
+    description: Claim number, e.g. SIN-00000042
+statement: |
+  SELECT claim_id, fraud_score, flag_early_claim, flag_frequent_claims,
+         flag_late_reporting, flag_high_amount, days_since_policy_start,
+         prior_claims_12m, reporting_delay_days, round(amount_vs_p90::numeric, 2) AS amount_vs_p90
+  FROM marts.int_fraud_signals
+  WHERE claim_id = $1;
+---
+kind: tool
+name: get-repair-benchmark
+type: postgres-sql
+source: atlas-dwh
+description: >
+  Expected repair cost range (p25 / median / p75 of paid amounts on closed claims) for a
+  legacy loss type in a city, plus the average labour rate. Use it for the cost estimate.
+parameters:
+  - name: loss_type
+    type: string
+    description: Legacy loss type code, e.g. COLLISION, BRIS_DE_GLACE, STATIONNEMENT
+  - name: city
+    type: string
+    description: Garage city, e.g. Lyon
+statement: |
+  SELECT loss_type, city, n_closed_claims, p25_paid_eur, median_paid_eur,
+         p75_paid_eur, avg_labour_rate_eur
+  FROM marts.repair_benchmarks
+  WHERE loss_type = $1 AND city = $2;
+---
+kind: toolset
+name: triage
+tools:
+  - get-claim-history
+  - get-fraud-signals
+  - get-repair-benchmark

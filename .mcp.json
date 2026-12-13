@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "claims": {
+      "command": "python",
+      "args": ["-m", "claimpilot_mcp.claims_server"],
+      "env": {
+        "LEGACY_BASE_URL": "${LEGACY_BASE_URL:-http://localhost:8000}",
+        "LEGACY_API_TOKEN": "${LEGACY_API_TOKEN:-dev-legacy-token}",
+        "KNOWLEDGE_PACK_DIR": "../claimpilot-discovery/knowledge-pack"
+      }
+    },
+    "warehouse": {
+      "command": "npx",
+      "args": ["-y", "@toolbox-sdk/server@1.20.0", "--config", "toolbox/tools.yaml", "--stdio"],
+      "env": {
+        "WAREHOUSE_HOST": "${WAREHOUSE_HOST:-localhost}",
+        "WAREHOUSE_PORT": "${WAREHOUSE_PORT:-5432}",
+        "WAREHOUSE_DB": "${WAREHOUSE_DB:-atlas}",
+        "WAREHOUSE_RO_USER": "${WAREHOUSE_RO_USER:-copilot_readonly}",
+        "WAREHOUSE_RO_PASSWORD": "${WAREHOUSE_RO_PASSWORD}"
+      }
+    }
+  }
+}
