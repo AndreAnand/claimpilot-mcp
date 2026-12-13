@@ -12,7 +12,7 @@ Claude / agent ──MCP──► claims    (FastMCP)       ──REST──► 
 ## `claims` server (FastMCP)
 
 | Tool | Returns | Design decision (from discovery) |
-| --- | --- | --- |
+|---|---|---|
 | `get_claim` | Claim in English, ISO dates, attachment names | Anti-corruption layer; `iban_tiers` dropped |
 | `get_policy` | Formula, deductible, options, status | Holder name dropped (not needed for triage) |
 | `list_policy_claims` | Recent claims + total | Uses undocumented paginated endpoint (confirmed with "customer") |
